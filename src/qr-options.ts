@@ -103,3 +103,11 @@ export function printInfo(px: number, dpi = 300) {
   const cm = (px / dpi) * 2.54;
   return { cm, maxDistanceCm: cm * 10 };
 }
+
+/** Format d'export d'après le nom de fichier choisi (PNG par défaut). */
+export function extensionOf(filename: string): 'png' | 'svg' | 'jpeg' | 'webp' {
+  const ext = /\.([a-z0-9]+)$/i.exec(filename)?.[1]?.toLowerCase();
+  if (ext === 'svg' || ext === 'webp') return ext;
+  if (ext === 'jpg' || ext === 'jpeg') return 'jpeg';
+  return 'png';
+}

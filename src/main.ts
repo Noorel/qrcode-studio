@@ -11,7 +11,7 @@ import { isFaId, loadFontAwesome, searchIcons, type FaIcon, type FaSet } from '.
 import { builtinIcon, glyphSvg, ICON_LABELS, ICONS, iconGlyph, type IconName } from './icons';
 import { buildPayload, contentErrors } from './payload';
 import { PRESETS } from './presets';
-import { printInfo, scanWarnings, toQrOptions } from './qr-options';
+import { extensionOf, printInfo, scanWarnings, toQrOptions } from './qr-options';
 import { decodeShare, encodeShare } from './share';
 import { DEFAULT_STATE, loadState, saveState, type State } from './state';
 
@@ -443,6 +443,51 @@ $('.dl').addEventListener('click', (e) => {
       toast('Copie refusée par le navigateur : utilise le bouton PNG.');
     }
   });
+});
+
+/* ---------- Enregistrer sous… ---------- */
+// Fenêtre d'enregistrement du système (Chrome, Edge, app installée) : dossier, nom et format au choix.
+interface SavePicker {
+  showSaveFilePicker?: (opts: {
+    suggestedName: string;
+    types: { description: string; accept: Record<string, string[]> }[];
+  }) => Promise<FileSystemFileHandle>;
+}
+const SAVE_TYPES = [
+  { description: 'Image PNG', accept: { 'image/png': ['.png'] } },
+  { description: 'Image vectorielle SVG', accept: { 'image/svg+xml': ['.svg'] } },
+  { description: 'Image JPEG', accept: { 'image/jpeg': ['.jpg', '.jpeg'] } },
+  { description: 'Image WebP', accept: { 'image/webp': ['.webp'] } },
+];
+
+($('#saveAs') as HTMLButtonElement).addEventListener('click', (e) => {
+  const btn = e.currentTarget as HTMLButtonElement;
+  const picker = (window as SavePicker).showSaveFilePicker;
+  const name = `qr-code-${state.kind}`;
+  if (!picker) {
+    void withBusy(btn, async () => {
+      download(await exportBlob(state, 'png'), `${name}.png`);
+      toast('Ton navigateur ne propose pas de choisir le dossier : PNG téléchargé.');
+    });
+    return;
+  }
+  // La fenêtre doit s'ouvrir tout de suite, pendant le clic ; l'image est générée ensuite.
+  picker({ suggestedName: `${name}.png`, types: SAVE_TYPES }).then(
+    (handle) =>
+      withBusy(btn, async () => {
+        const blob = await exportBlob(state, extensionOf(handle.name));
+        const file = await handle.createWritable();
+        await file.write(blob);
+        await file.close();
+        toast(`${handle.name} enregistré.`);
+      }),
+    (err: unknown) => {
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        console.error(err);
+        toast('Enregistrement impossible : utilise les boutons de format.');
+      }
+    },
+  );
 });
 
 /* ---------- Lien de partage ---------- */

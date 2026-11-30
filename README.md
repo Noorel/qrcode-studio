@@ -60,7 +60,7 @@ Les saisies sont contrôlées : clé de l'IBAN, montant, dates de l'événement,
 
 ### Export et productivité
 
-- **PNG, SVG vectoriel, JPG, WebP** jusqu'à 4096 px, copie directe dans le presse‑papiers.
+- **PNG, SVG vectoriel, JPG, WebP** jusqu'à 4096 px, copie dans le presse‑papiers, et **Enregistrer sous…** pour choisir dossier, nom et format (Chrome, Edge, app installée).
 - **Génération en lot** : une ligne = un QR (nom de fichier optionnel), même style, ZIP de PNG ou SVG, jusqu'à 500 codes.
 - **Lien de partage** qui recrée le QR à l'identique (sans les champs des autres types de contenu).
 - Réglages mémorisés, thème clair / sombre automatique, interface adaptée au mobile.

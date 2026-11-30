@@ -3,7 +3,7 @@ import { contrastRatio, isHex, luminance } from './color';
 import { escapeXml, frameLayout, frameSvg } from './frame';
 import { builtinIcon, ICONS, ICON_LABELS, iconSvg, isIconName, svgDataUri } from './icons';
 import { PRESETS } from './presets';
-import { scanWarnings, toQrOptions } from './qr-options';
+import { extensionOf, scanWarnings, toQrOptions } from './qr-options';
 import { DEFAULT_STATE, loadState, sanitize, saveState, type State } from './state';
 
 const with_ = (patch: Partial<State>): State => ({ ...DEFAULT_STATE, ...patch });
@@ -159,4 +159,12 @@ describe('frame', () => {
     expect(out).toContain('A &amp; &lt;B&gt;');
     expect(escapeXml(`"'`)).toBe('&quot;&apos;');
   });
+});
+
+it('picks the export format from the chosen file name', () => {
+  expect(extensionOf('menu.SVG')).toBe('svg');
+  expect(extensionOf('a.b.jpg')).toBe('jpeg');
+  expect(extensionOf('x.webp')).toBe('webp');
+  expect(extensionOf('sans-extension')).toBe('png');
+  expect(extensionOf('x.gif')).toBe('png');
 });
