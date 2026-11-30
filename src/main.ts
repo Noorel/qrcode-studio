@@ -1,0 +1,372 @@
+import 'modern-normalize/modern-normalize.css';
+import './style.css';
+
+import QRCodeStyling, { type FileExtension } from 'qr-code-styling';
+import { contrastRatio } from './color';
+import { drawFrame, FRAME_FONT, frameLayout, frameSvg, type FrameStyle } from './frame';
+import { readForm, writeForm } from './form';
+import { ICON_LABELS, ICONS, iconGlyph, type IconName } from './icons';
+import { buildPayload } from './payload';
+import { PRESETS } from './presets';
+import { scanWarnings, toQrOptions } from './qr-options';
+import { DEFAULT_STATE, loadState, saveState, type State } from './state';
+
+const PREVIEW_SIZE = 720;
+
+const $ = (sel: string) => {
+  const el = document.querySelector<HTMLElement>(sel);
+  if (!el) throw new Error(`Élément introuvable : ${sel}`);
+  return el;
+};
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
+
+/* ---------- Puces de formes (aperçu 2×2 modules) ---------- */
+const g = (inner: string) =>
+  `<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">${inner}</svg>`;
+const ring = (outer: string, inner: string) =>
+  g(`<path fill-rule="evenodd" d="${outer} ${inner}"/>`);
+
+const DOT_SHAPES: Record<State['dots'], [string, string]> = {
+  square: [
+    'Carrés',
+    g(
+      '<rect x="2" y="2" width="7" height="7"/><rect x="11" y="2" width="7" height="7"/><rect x="2" y="11" width="7" height="7"/>',
+    ),
+  ],
+  dots: [
+    'Points',
+    g(
+      '<circle cx="5.5" cy="5.5" r="3.5"/><circle cx="14.5" cy="5.5" r="3.5"/><circle cx="5.5" cy="14.5" r="3.5"/>',
+    ),
+  ],
+  rounded: [
+    'Arrondis',
+    g(
+      '<path d="M2 5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v1a3 3 0 0 1-3 3H9v6a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z"/>',
+    ),
+  ],
+  'extra-rounded': [
+    'Fluides',
+    g('<path d="M2 6a4 4 0 0 1 4-4h8a4 4 0 0 1 0 8h-4v4a4 4 0 0 1-8 0z"/>'),
+  ],
+  classy: ['Élégants', g('<path d="M2 2h12a4 4 0 0 1 4 4v3H9v9H6a4 4 0 0 1-4-4z"/>')],
+  'classy-rounded': [
+    'Feuilles',
+    g('<path d="M5 2h9a4 4 0 0 1 4 4v3H9v9H6a4 4 0 0 1-4-4V5a3 3 0 0 1 3-3z"/>'),
+  ],
+};
+const SQUARE_HOLE = 'M5 5v10h10V5z';
+const CORNER_SQUARES: Partial<Record<State['cornerSquare'], [string, string]>> = {
+  square: ['Carré', ring('M2 2h16v16H2z', SQUARE_HOLE)],
+  'extra-rounded': [
+    'Arrondi',
+    ring(
+      'M7 2h6a5 5 0 0 1 5 5v6a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5z',
+      'M7 5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z',
+    ),
+  ],
+  dot: [
+    'Rond',
+    ring('M10 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16z', 'M10 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10z'),
+  ],
+  classy: [
+    'Feuille',
+    ring('M2 2h11a5 5 0 0 1 5 5v11H7a5 5 0 0 1-5-5z', 'M5 5v8a2 2 0 0 0 2 2h8V7a2 2 0 0 0-2-2z'),
+  ],
+  rounded: [
+    'Doux',
+    ring('M5 2h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3z', SQUARE_HOLE),
+  ],
+  dots: [
+    'Pointillé',
+    g(
+      [4, 10, 16]
+        .flatMap((y) =>
+          [4, 10, 16]
+            .filter((x) => x !== 10 || y !== 10)
+            .map((x) => `<circle cx="${x}" cy="${y}" r="2"/>`),
+        )
+        .join(''),
+    ),
+  ],
+};
+const CORNER_DOTS: Partial<Record<State['cornerDot'], [string, string]>> = {
+  square: ['Carré', g('<rect x="5" y="5" width="10" height="10"/>')],
+  dot: ['Rond', g('<circle cx="10" cy="10" r="5.5"/>')],
+  rounded: ['Arrondi', g('<rect x="5" y="5" width="10" height="10" rx="3"/>')],
+  classy: ['Feuille', g('<path d="M5 5h6a4 4 0 0 1 4 4v6H9a4 4 0 0 1-4-4z"/>')],
+  'extra-rounded': ['Goutte', g('<path d="M10 5h5v5a5 5 0 1 1-5-5z"/>')],
+};
+
+function renderChips(
+  container: string,
+  name: string,
+  map: Partial<Record<string, [string, string]>>,
+) {
+  $(container).insertAdjacentHTML(
+    'beforeend',
+    `<div class="chips">${Object.entries(map)
+      .map(([value, entry]) =>
+        entry
+          ? `<label class="chip"><input type="radio" name="${name}" value="${value}" /><span>${entry[1]}${entry[0]}</span></label>`
+          : '',
+      )
+      .join('')}</div>`,
+  );
+}
+
+renderChips('#dotsChips', 'dots', DOT_SHAPES);
+renderChips('#cornerSquareChips', 'cornerSquare', CORNER_SQUARES);
+renderChips('#cornerDotChips', 'cornerDot', CORNER_DOTS);
+$('#icons').insertAdjacentHTML(
+  'beforeend',
+  (Object.keys(ICONS) as IconName[])
+    .map(
+      (k) =>
+        `<label class="ico" title="${ICON_LABELS[k]}"><input type="radio" name="icon" value="${k}" aria-label="${ICON_LABELS[k]}" /><span>${iconGlyph(k)}</span></label>`,
+    )
+    .join(''),
+);
+$('#presets').innerHTML = PRESETS.map(
+  (p, i) =>
+    `<button type="button" class="preset" data-preset="${i}"><i style="background:${escapeHtml(p.swatch)}"></i>${escapeHtml(p.name)}</button>`,
+).join('');
+
+/* ---------- État ---------- */
+const form = $('#studio') as HTMLFormElement;
+let state: State = loadState();
+let uploadedLogo: string | null = null;
+writeForm(form, state);
+
+const qr = new QRCodeStyling(toQrOptions(state, buildPayload(state), PREVIEW_SIZE));
+const previewCanvas = $('#preview') as HTMLCanvasElement;
+const previewCtx = previewCanvas.getContext('2d');
+
+const frameStyle = (s: State): FrameStyle | null =>
+  s.frame === 'none'
+    ? null
+    : { position: s.frame, text: s.frameText, color: s.frameColor, textColor: s.frameTextColor };
+
+async function toBlob(instance: QRCodeStyling, ext: FileExtension): Promise<Blob> {
+  const raw: unknown = await instance.getRawData(ext);
+  if (!(raw instanceof Blob)) throw new Error('Rendu impossible');
+  return raw;
+}
+
+/* ---------- Interface dérivée de l'état ---------- */
+function syncUi(s: State) {
+  const values = s as unknown as Record<string, unknown>;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-when]')) {
+    const [key = '', allowed = ''] = (el.dataset.when ?? '').split(':');
+    el.hidden = !allowed.split(' ').includes(String(values[key]));
+  }
+  for (const out of document.querySelectorAll<HTMLOutputElement>('.range output')) {
+    const input = out.previousElementSibling as HTMLInputElement;
+    out.value = `${input.value}${out.dataset.unit ?? ''}`;
+  }
+  for (const code of document.querySelectorAll<HTMLElement>('.color code')) {
+    code.textContent = (code.previousElementSibling as HTMLInputElement).value.toUpperCase();
+  }
+}
+
+/* ---------- Aperçu ---------- */
+let renderTicket = 0;
+async function renderPreview(s: State, data: string) {
+  const ticket = ++renderTicket;
+  qr.update(toQrOptions(s, data, PREVIEW_SIZE, uploadedLogo));
+  const blob = await toBlob(qr, 'png');
+  const frame = frameStyle(s);
+  if (frame) await document.fonts.load(`800 40px ${FRAME_FONT}`);
+  const bitmap = await createImageBitmap(blob);
+  if (ticket !== renderTicket || !previewCtx) return; // un rendu plus récent est passé devant
+  if (frame) drawFrame(previewCtx, bitmap, PREVIEW_SIZE, frame);
+  else {
+    previewCanvas.width = PREVIEW_SIZE;
+    previewCanvas.height = PREVIEW_SIZE;
+    previewCtx.clearRect(0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
+    previewCtx.drawImage(bitmap, 0, 0);
+  }
+  bitmap.close();
+}
+
+function update() {
+  state = readForm(form, state);
+  saveState(state);
+  syncUi(state);
+
+  const data = buildPayload(state);
+  $('#payloadInfo').textContent = `${new TextEncoder().encode(data).length} octets encodés`;
+  const bg = state.bgTransparent ? '#ffffff' : state.bgColor;
+  $('#contrastInfo').textContent = `contraste ${contrastRatio(state.dotsColor, bg).toFixed(1)}:1`;
+
+  const warnings = scanWarnings(state, data);
+  const list = $('#warnings');
+  list.hidden = warnings.length === 0;
+  list.replaceChildren(
+    ...warnings.map((w) => Object.assign(document.createElement('li'), { textContent: w })),
+  );
+
+  renderPreview(state, data).catch((err: unknown) => {
+    console.error(err);
+    toast('Aperçu impossible avec ces réglages (contenu trop long ?).');
+  });
+}
+
+let frameRequest = 0;
+const scheduleUpdate = () => {
+  cancelAnimationFrame(frameRequest);
+  frameRequest = requestAnimationFrame(update);
+};
+form.addEventListener('input', scheduleUpdate);
+form.addEventListener('change', scheduleUpdate);
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+});
+
+/* ---------- Presets & réinitialisation ---------- */
+$('#presets').addEventListener('click', (e) => {
+  const btn = (e.target as Element).closest<HTMLElement>('[data-preset]');
+  const preset = PRESETS[Number(btn?.dataset.preset)];
+  if (!preset) return;
+  writeForm(form, {
+    ...readForm(form, state),
+    ...preset.style,
+    cornersSync: false,
+    bgTransparent: false,
+  });
+  update();
+});
+$('#reset').addEventListener('click', () => {
+  uploadedLogo = null;
+  writeForm(form, { ...DEFAULT_STATE });
+  update();
+  toast('Réglages remis à zéro.');
+});
+
+/* ---------- Logo personnalisé ---------- */
+function readLogo(file: File | undefined) {
+  if (!file?.type.startsWith('image/')) {
+    if (file) toast('Ce fichier n’est pas une image.');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    uploadedLogo = typeof reader.result === 'string' ? reader.result : null;
+    $('#dropText').textContent = `✓ ${file.name} · clique pour changer`;
+    writeForm(form, { ...readForm(form, state), logo: 'upload' });
+    update();
+  };
+  reader.readAsDataURL(file);
+}
+const drop = $('#drop');
+($('#file') as HTMLInputElement).addEventListener('change', (e) => {
+  readLogo((e.target as HTMLInputElement).files?.[0]);
+});
+for (const type of ['dragenter', 'dragover'] as const)
+  drop.addEventListener(type, (e) => {
+    e.preventDefault();
+    drop.classList.add('over');
+  });
+for (const type of ['dragleave', 'drop'] as const)
+  drop.addEventListener(type, (e) => {
+    e.preventDefault();
+    drop.classList.remove('over');
+  });
+drop.addEventListener('drop', (e) => {
+  readLogo(e.dataTransfer?.files[0]);
+});
+document.addEventListener('paste', (e) => {
+  const file = e.clipboardData?.files[0];
+  if (file) readLogo(file);
+});
+
+/* ---------- Export ---------- */
+const MIME: Record<FileExtension, string> = {
+  png: 'image/png',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+};
+
+async function exportBlob(s: State, ext: FileExtension): Promise<Blob> {
+  const size = s.exportSize;
+  const options = toQrOptions(s, buildPayload(s), size, uploadedLogo);
+  if (ext === 'jpeg' && s.bgTransparent) options.backgroundOptions = { color: '#ffffff' };
+  const frame = frameStyle(s);
+
+  if (ext === 'svg') {
+    const blob = await toBlob(new QRCodeStyling({ ...options, type: 'svg' }), 'svg');
+    if (!frame) return blob;
+    return new Blob([frameSvg(await blob.text(), size, frame)], { type: MIME.svg });
+  }
+
+  const blob = await toBlob(new QRCodeStyling(options), ext);
+  if (!frame) return blob;
+  await document.fonts.load(`800 40px ${FRAME_FONT}`);
+  const { width, height } = frameLayout(size, frame.position);
+  const canvas = new OffscreenCanvas(width, height);
+  const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D | null;
+  if (!ctx) throw new Error('Canvas indisponible');
+  const bitmap = await createImageBitmap(blob);
+  drawFrame(ctx, bitmap, size, frame);
+  bitmap.close();
+  return canvas.convertToBlob({ type: MIME[ext], quality: 0.95 });
+}
+
+function download(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  a.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 1000);
+}
+
+let toastTimer = 0;
+function toast(message: string) {
+  const el = $('#toast');
+  el.textContent = message;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (el.textContent = ''), 4000);
+}
+
+async function withBusy(btn: HTMLButtonElement, job: () => Promise<void>) {
+  btn.disabled = true;
+  try {
+    await job();
+  } catch (err) {
+    console.error(err);
+    toast('L’export a échoué. Essaie une taille plus petite.');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$('.dl').addEventListener('click', (e) => {
+  const btn = (e.target as Element).closest<HTMLButtonElement>('[data-fmt]');
+  if (!btn) return;
+  const ext = btn.dataset.fmt as FileExtension;
+  void withBusy(btn, async () => {
+    const name = `qr-code-${state.kind}.${ext === 'jpeg' ? 'jpg' : ext}`;
+    download(await exportBlob(state, ext), name);
+    toast(`${name} téléchargé.`);
+  });
+});
+
+($('#copy') as HTMLButtonElement).addEventListener('click', (e) => {
+  const btn = e.currentTarget as HTMLButtonElement;
+  void withBusy(btn, async () => {
+    try {
+      // La promesse est passée directement à ClipboardItem pour garder le geste utilisateur (Safari).
+      await navigator.clipboard.write([
+        new ClipboardItem({ 'image/png': exportBlob(state, 'png') }),
+      ]);
+      toast('Image copiée dans le presse-papiers.');
+    } catch {
+      toast('Copie refusée par le navigateur : utilise le bouton PNG.');
+    }
+  });
+});
+
+update();

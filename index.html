@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Générateur de QR codes stylés : formes, dégradés, logo, cadre, export PNG/SVG. 100 % dans le navigateur."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>QR Atelier</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap"
+    />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <h1>QR <em>Atelier</em></h1>
+        <p>
+          Compose un QR code à ton image : formes, coins, dégradés, logo, cadre. Tout est calculé
+          dans ton navigateur, rien n’est envoyé.
+        </p>
+      </header>
+
+      <form id="studio" class="grid" autocomplete="off">
+        <div class="controls">
+          <section class="card">
+            <h2>Contenu <small>ce que le QR ouvre</small></h2>
+            <fieldset class="chips">
+              <legend class="sr-only">Type de contenu</legend>
+              <label class="chip"
+                ><input type="radio" name="kind" value="url" /><span>Lien</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="kind" value="text" /><span>Texte</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="kind" value="wifi" /><span>Wi‑Fi</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="kind" value="vcard" /><span>Contact</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="kind" value="email" /><span>E‑mail</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="kind" value="tel" /><span>Téléphone</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="kind" value="sms" /><span>SMS</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="kind" value="geo" /><span>Lieu</span></label
+              >
+            </fieldset>
+
+            <label class="f" data-when="kind:url"
+              ><span>Adresse</span><input id="url" name="url" type="url" inputmode="url"
+            /></label>
+            <label class="f" data-when="kind:text"
+              ><span>Texte</span><textarea id="text" name="text" rows="3"></textarea>
+            </label>
+            <div class="row" data-when="kind:wifi">
+              <label class="f"
+                ><span>Nom du réseau (SSID)</span><input id="wifiSsid" name="wifiSsid"
+              /></label>
+              <label class="f"
+                ><span>Mot de passe</span><input id="wifiPass" name="wifiPass"
+              /></label>
+              <label class="f"
+                ><span>Sécurité</span
+                ><select id="wifiEnc" name="wifiEnc">
+                  <option value="WPA">WPA / WPA2 / WPA3</option>
+                  <option value="WEP">WEP</option>
+                  <option value="nopass">Aucune</option>
+                </select></label
+              >
+              <label class="check"
+                ><input id="wifiHidden" name="wifiHidden" type="checkbox" /> Réseau masqué</label
+              >
+            </div>
+            <div class="row" data-when="kind:vcard">
+              <label class="f"><span>Prénom</span><input id="vcFirst" name="vcFirst" /></label>
+              <label class="f"><span>Nom</span><input id="vcLast" name="vcLast" /></label>
+              <label class="f"><span>Entreprise</span><input id="vcOrg" name="vcOrg" /></label>
+              <label class="f"><span>Fonction</span><input id="vcTitle" name="vcTitle" /></label>
+              <label class="f"
+                ><span>Téléphone</span><input id="vcTel" name="vcTel" type="tel"
+              /></label>
+              <label class="f"
+                ><span>E‑mail</span><input id="vcEmail" name="vcEmail" type="email"
+              /></label>
+              <label class="f"
+                ><span>Site web</span><input id="vcUrl" name="vcUrl" type="url"
+              /></label>
+            </div>
+            <div class="row" data-when="kind:email">
+              <label class="f"
+                ><span>Destinataire</span><input id="mailTo" name="mailTo" type="email"
+              /></label>
+              <label class="f"
+                ><span>Objet</span><input id="mailSubject" name="mailSubject"
+              /></label>
+              <label class="f full"
+                ><span>Message</span><textarea id="mailBody" name="mailBody" rows="2"></textarea>
+              </label>
+            </div>
+            <label class="f" data-when="kind:tel"
+              ><span>Numéro</span><input id="tel" name="tel" type="tel"
+            /></label>
+            <div class="row" data-when="kind:sms">
+              <label class="f"
+                ><span>Numéro</span><input id="smsNumber" name="smsNumber" type="tel"
+              /></label>
+              <label class="f"
+                ><span>Message</span><input id="smsMessage" name="smsMessage"
+              /></label>
+            </div>
+            <div class="row" data-when="kind:geo">
+              <label class="f"
+                ><span>Latitude</span><input id="geoLat" name="geoLat" inputmode="decimal"
+              /></label>
+              <label class="f"
+                ><span>Longitude</span><input id="geoLng" name="geoLng" inputmode="decimal"
+              /></label>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>Styles prêts <small>un clic, puis ajuste</small></h2>
+            <div class="presets" id="presets"></div>
+          </section>
+
+          <section class="card">
+            <h2>Modules <small>la trame du code</small></h2>
+            <fieldset class="chips" id="dotsChips">
+              <legend class="lbl">Forme des modules</legend>
+            </fieldset>
+            <fieldset class="chips">
+              <legend class="lbl">Silhouette</legend>
+              <label class="chip"
+                ><input type="radio" name="shape" value="square" /><span>Carrée</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="shape" value="circle" /><span>Ronde</span></label
+              >
+            </fieldset>
+            <div class="row">
+              <label class="f"
+                ><span>Remplissage</span
+                ><select id="dotsFill" name="dotsFill">
+                  <option value="solid">Couleur unie</option>
+                  <option value="linear">Dégradé linéaire</option>
+                  <option value="radial">Dégradé radial</option>
+                </select></label
+              >
+              <label class="f"
+                ><span>Couleur 1</span
+                ><span class="color"
+                  ><input id="dotsColor" name="dotsColor" type="color" /><code></code></span
+              ></label>
+              <label class="f" data-when="dotsFill:linear radial"
+                ><span>Couleur 2</span
+                ><span class="color"
+                  ><input id="dotsColor2" name="dotsColor2" type="color" /><code></code></span
+              ></label>
+            </div>
+            <label class="f" data-when="dotsFill:linear"
+              ><span>Angle du dégradé</span
+              ><span class="range"
+                ><input
+                  id="gradRotation"
+                  name="gradRotation"
+                  type="range"
+                  min="0"
+                  max="360"
+                  step="5" /><output data-unit="°"></output></span
+            ></label>
+          </section>
+
+          <section class="card">
+            <h2>Coins <small>les trois repères</small></h2>
+            <fieldset class="chips" id="cornerSquareChips">
+              <legend class="lbl">Cadre extérieur</legend>
+            </fieldset>
+            <fieldset class="chips" id="cornerDotChips">
+              <legend class="lbl">Œil intérieur</legend>
+            </fieldset>
+            <label class="check"
+              ><input id="cornersSync" name="cornersSync" type="checkbox" /> Même remplissage que
+              les modules</label
+            >
+            <div class="row" data-when="cornersSync:false">
+              <label class="f"
+                ><span>Couleur du cadre</span
+                ><span class="color"
+                  ><input
+                    id="cornerSquareColor"
+                    name="cornerSquareColor"
+                    type="color" /><code></code></span
+              ></label>
+              <label class="f"
+                ><span>Couleur de l’œil</span
+                ><span class="color"
+                  ><input
+                    id="cornerDotColor"
+                    name="cornerDotColor"
+                    type="color" /><code></code></span
+              ></label>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>Fond &amp; marge</h2>
+            <div class="row">
+              <label class="f"
+                ><span>Couleur de fond</span
+                ><span class="color"
+                  ><input id="bgColor" name="bgColor" type="color" /><code></code></span
+              ></label>
+              <label class="f"
+                ><span>Marge</span
+                ><span class="range"
+                  ><input id="margin" name="margin" type="range" min="0" max="96" step="4" /><output
+                    data-unit=" px"
+                  ></output></span
+              ></label>
+            </div>
+            <label class="check"
+              ><input id="bgTransparent" name="bgTransparent" type="checkbox" /> Fond transparent
+              (PNG, SVG, WebP)</label
+            >
+          </section>
+
+          <section class="card">
+            <h2>Logo central <small>icône ou ton image</small></h2>
+            <fieldset class="chips">
+              <legend class="sr-only">Logo</legend>
+              <label class="chip"
+                ><input type="radio" name="logo" value="none" /><span>Aucun</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="logo" value="icon" /><span>Icône</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="logo" value="upload" /><span>Mon logo</span></label
+              >
+            </fieldset>
+            <div class="stack" data-when="logo:icon">
+              <fieldset class="icons" id="icons"><legend class="sr-only">Icône</legend></fieldset>
+              <div class="row">
+                <label class="f"
+                  ><span>Pictogramme</span
+                  ><span class="color"
+                    ><input id="iconColor" name="iconColor" type="color" /><code></code></span
+                ></label>
+                <label class="f"
+                  ><span>Pastille</span
+                  ><span class="color"
+                    ><input id="iconBg" name="iconBg" type="color" /><code></code></span
+                ></label>
+                <label class="f"
+                  ><span>Forme</span
+                  ><select id="iconShape" name="iconShape">
+                    <option value="circle">Ronde</option>
+                    <option value="squircle">Carré arrondi</option>
+                    <option value="none">Sans pastille</option>
+                  </select></label
+                >
+              </div>
+            </div>
+            <label class="drop" id="drop" data-when="logo:upload">
+              <span id="dropText"
+                >Glisse une image, colle-la (⌘V / Ctrl+V) ou <u>choisis un fichier</u></span
+              >
+              <input
+                id="file"
+                type="file"
+                accept="image/png,image/jpeg,image/svg+xml,image/webp"
+                class="sr-only"
+              />
+            </label>
+            <div class="row" data-when="logo:icon upload">
+              <label class="f"
+                ><span>Taille</span
+                ><span class="range"
+                  ><input id="logoSize" name="logoSize" type="range" min="10" max="45" /><output
+                    data-unit=" %"
+                  ></output></span
+              ></label>
+              <label class="f"
+                ><span>Espace autour</span
+                ><span class="range"
+                  ><input id="logoMargin" name="logoMargin" type="range" min="0" max="30" /><output
+                    data-unit=" px"
+                  ></output></span
+              ></label>
+            </div>
+            <label class="check" data-when="logo:icon upload"
+              ><input id="logoHide" name="logoHide" type="checkbox" /> Dégager les modules derrière
+              le logo</label
+            >
+          </section>
+
+          <section class="card">
+            <h2>Cadre <small>appel à l’action</small></h2>
+            <fieldset class="chips">
+              <legend class="sr-only">Position du cadre</legend>
+              <label class="chip"
+                ><input type="radio" name="frame" value="none" /><span>Sans cadre</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="frame" value="bottom" /><span
+                  >Étiquette en bas</span
+                ></label
+              >
+              <label class="chip"
+                ><input type="radio" name="frame" value="top" /><span
+                  >Étiquette en haut</span
+                ></label
+              >
+            </fieldset>
+            <div class="row" data-when="frame:bottom top">
+              <label class="f"
+                ><span>Texte</span><input id="frameText" name="frameText" maxlength="28"
+              /></label>
+              <label class="f"
+                ><span>Couleur du cadre</span
+                ><span class="color"
+                  ><input id="frameColor" name="frameColor" type="color" /><code></code></span
+              ></label>
+              <label class="f"
+                ><span>Couleur du texte</span
+                ><span class="color"
+                  ><input
+                    id="frameTextColor"
+                    name="frameTextColor"
+                    type="color" /><code></code></span
+              ></label>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>Lecture <small>correction d’erreurs</small></h2>
+            <fieldset class="chips">
+              <legend class="sr-only">Niveau de correction</legend>
+              <label class="chip"
+                ><input type="radio" name="ec" value="L" /><span>L · 7 %</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="ec" value="M" /><span>M · 15 %</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="ec" value="Q" /><span>Q · 25 %</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="ec" value="H" /><span>H · 30 %</span></label
+              >
+            </fieldset>
+            <p class="hint">
+              Avec un logo, garde H : le code reste lisible même si 30 % des modules sont masqués.
+              Sans logo, M donne une trame plus aérée.
+            </p>
+          </section>
+        </div>
+
+        <aside class="preview" aria-label="Aperçu et export">
+          <div class="stage">
+            <canvas id="preview" role="img" aria-label="Aperçu du QR code"></canvas>
+          </div>
+          <div class="meta"><span id="payloadInfo"></span><span id="contrastInfo"></span></div>
+          <ul class="warn" id="warnings" hidden></ul>
+          <label class="f"
+            ><span>Taille d’export</span
+            ><span class="range"
+              ><input
+                id="exportSize"
+                name="exportSize"
+                type="range"
+                min="256"
+                max="4096"
+                step="128" /><output data-unit=" px"></output></span
+          ></label>
+          <div class="dl">
+            <button type="button" class="btn main" data-fmt="png">PNG</button>
+            <button type="button" class="btn" data-fmt="svg">SVG</button>
+            <button type="button" class="btn" data-fmt="jpeg">JPG</button>
+            <button type="button" class="btn" data-fmt="webp">WebP</button>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn ghost" id="copy">Copier l’image</button>
+            <button type="button" class="btn ghost" id="reset">Réinitialiser</button>
+          </div>
+          <p class="toast" id="toast" role="status" aria-live="polite"></p>
+        </aside>
+      </form>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
