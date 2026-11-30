@@ -1,5 +1,5 @@
 {
-  "name": "qr-atelier",
+  "name": "qrcode-studio",
   "version": "1.0.0",
   "private": true,
   "description": "Générateur de QR codes stylés : formes, dégradés, logo, cadre et export PNG/SVG/JPG/WebP.",

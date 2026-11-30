@@ -1,4 +1,4 @@
-# QR Atelier
+# QRCode Studio
 
 Générateur de QR codes stylés, 100 % côté navigateur (aucune donnée envoyée).
 

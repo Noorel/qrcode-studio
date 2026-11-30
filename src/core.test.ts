@@ -39,7 +39,7 @@ describe('state', () => {
     };
     saveState(with_({ url: 'https://x.y' }), storage);
     expect(loadState(storage).url).toBe('https://x.y');
-    mem.set('qr-atelier:v1', '{oops');
+    mem.set('qrcode-studio:v1', '{oops');
     expect(loadState(storage)).toEqual(DEFAULT_STATE);
   });
 });

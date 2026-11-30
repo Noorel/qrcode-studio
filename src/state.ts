@@ -130,7 +130,7 @@ export const DEFAULT_STATE: Readonly<State> = Object.freeze({
   exportSize: 1024,
 });
 
-const STORAGE_KEY = 'qr-atelier:v1';
+const STORAGE_KEY = 'qrcode-studio:v1';
 
 /**
  * Fusionne une valeur inconnue (localStorage, preset) dans l'état par défaut :
