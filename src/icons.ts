@@ -60,23 +60,42 @@ export const ICON_LABELS: Record<IconName, string> = {
 
 export const isIconName = (s: string): s is IconName => Object.hasOwn(ICONS, s);
 
+/** Pictogramme prêt à dessiner : nos icônes en traits ou celles de Font Awesome en aplats. */
+export interface IconDef {
+  viewBox: string;
+  body: string;
+  fill: boolean;
+}
+
+export const builtinIcon = (name: string): IconDef | null =>
+  isIconName(name) ? { viewBox: '0 0 24 24', body: ICONS[name], fill: false } : null;
+
+const paint = (def: IconDef, color: string) =>
+  def.fill
+    ? `<g fill="${color}">${def.body}</g>`
+    : `<g fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${def.body}</g>`;
+
+/** Vignette d'interface (couleur héritée du texte). */
+export const glyphSvg = (def: IconDef) =>
+  `<svg viewBox="${def.viewBox}" aria-hidden="true">${paint(def, 'currentColor')}</svg>`;
+
 export const iconGlyph = (name: IconName) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  glyphSvg({ viewBox: '0 0 24 24', body: ICONS[name], fill: false });
 
 /** SVG complet (pastille + pictogramme) prêt à être posé au centre du QR. */
-export function iconSvg(name: IconName, color: string, bg: string, shape: IconShape): string {
+export function iconSvg(def: IconDef, color: string, bg: string, shape: IconShape): string {
   const back =
     shape === 'circle'
       ? `<circle cx="12" cy="12" r="12" fill="${bg}"/>`
       : shape === 'squircle'
         ? `<rect width="24" height="24" rx="6" fill="${bg}"/>`
         : '';
-  // Sans pastille le pictogramme occupe toute la place ; sinon il est réduit à 14/24.
-  const transform =
-    shape === 'none' ? 'translate(1 1) scale(0.9167)' : 'translate(5 5) scale(0.5833)';
+  // Sans pastille le pictogramme occupe toute la place ; les aplats sont un peu plus réduits
+  // que les traits pour un poids visuel équivalent.
+  const [pos, size] = shape === 'none' ? [1, 22] : def.fill ? [6, 12] : [5, 14];
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 24 24">${back}` +
-    `<g transform="${transform}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</g></svg>`
+    `<svg x="${pos}" y="${pos}" width="${size}" height="${size}" viewBox="${def.viewBox}">${paint(def, color)}</svg></svg>`
   );
 }
 

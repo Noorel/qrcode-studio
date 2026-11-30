@@ -3,8 +3,8 @@
 Générateur de QR codes stylés, 100 % côté navigateur (aucune donnée envoyée).
 
 - **Contenus** : lien, texte, Wi‑Fi, contact (vCard 3.0), e‑mail, téléphone, SMS, WhatsApp, événement (iCalendar), virement SEPA (EPC « Girocode », IBAN vérifié), lieu (geo).
-- **Style** : 6 formes de modules, silhouette carrée ou ronde, dégradés linéaires/radiaux, 6 cadres et 5 yeux de coin, 8 styles prêts.
-- **Logo** : 22 icônes avec pastille personnalisable, ou ton image (fichier, glisser-déposer, coller).
+- **Style** : 18 styles prêts (Papyrus, Art déco, Seventies, Terminal…), coins maison feuille / Art déco / losange, 6 formes de modules, silhouette carrée ou ronde, dégradés linéaires/radiaux, 6 cadres et 5 yeux de coin, 8 styles prêts.
+- **Logo** : 22 icônes maison + la bibliothèque Font Awesome Free (~2 000 icônes, dont les logos de marques), recherche en français ou en anglais, chargée à la demande. Ou ton image (fichier, glisser-déposer, coller).
 - **Cadre** : étiquette « Scannez-moi » en haut ou en bas, incluse dans l’export.
 - **Export** : PNG, SVG vectoriel, JPG, WebP jusqu’à 4096 px, copie dans le presse-papiers.
 - **Test de lecture réel** : chaque aperçu est relu par un décodeur (jsQR) et comparé au contenu attendu.
@@ -49,3 +49,7 @@ src/
   form.ts        liaison formulaire ↔ état
   main.ts        câblage DOM, aperçu, export
 ```
+
+## Crédits
+
+Icônes [Font Awesome Free](https://fontawesome.com/license/free) sous licence CC BY 4.0. Les logos de marques restent la propriété de leurs détenteurs.

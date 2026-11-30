@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, isHex, luminance } from './color';
 import { escapeXml, frameLayout, frameSvg } from './frame';
-import { ICONS, ICON_LABELS, iconSvg, isIconName, svgDataUri } from './icons';
+import { builtinIcon, ICONS, ICON_LABELS, iconSvg, isIconName, svgDataUri } from './icons';
 import { PRESETS } from './presets';
 import { scanWarnings, toQrOptions } from './qr-options';
 import { DEFAULT_STATE, loadState, sanitize, saveState, type State } from './state';
@@ -49,10 +49,20 @@ describe('icons', () => {
     expect(Object.keys(ICON_LABELS).sort()).toEqual(Object.keys(ICONS).sort());
   });
   it('builds a coloured SVG and a data URI', () => {
-    const svg = iconSvg('wifi', '#ffffff', '#ff0000', 'circle');
+    const wifi = builtinIcon('wifi');
+    if (!wifi) throw new Error('wifi missing');
+    const svg = iconSvg(wifi, '#ffffff', '#ff0000', 'circle');
     expect(svg).toContain('<circle cx="12" cy="12" r="12" fill="#ff0000"/>');
     expect(svg).toContain('stroke="#ffffff"');
-    expect(iconSvg('wifi', '#fff', '#f00', 'none')).not.toContain('fill="#f00"');
+    expect(iconSvg(wifi, '#fff', '#f00', 'none')).not.toContain('fill="#f00"');
+    const filled = iconSvg(
+      { viewBox: '0 0 512 512', body: '<path d="M0 0"/>', fill: true },
+      '#123456',
+      '#fff',
+      'circle',
+    );
+    expect(filled).toContain('<g fill="#123456">');
+    expect(filled).toContain('viewBox="0 0 512 512"');
     expect(svgDataUri(svg).startsWith('data:image/svg+xml;charset=utf-8,%3Csvg')).toBe(true);
   });
   it('guards icon names', () => {

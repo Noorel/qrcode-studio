@@ -7,7 +7,8 @@ import { contrastRatio } from './color';
 import { applyCustomCorners, dotPath, squarePath } from './corners';
 import { drawFrame, FRAME_FONT, frameLayout, frameSvg, type FrameStyle } from './frame';
 import { readForm, writeForm } from './form';
-import { ICON_LABELS, ICONS, iconGlyph, type IconName } from './icons';
+import { isFaId, loadFontAwesome, searchIcons, type FaIcon, type FaSet } from './fa';
+import { builtinIcon, glyphSvg, ICON_LABELS, ICONS, iconGlyph, type IconName } from './icons';
 import { buildPayload, contentErrors } from './payload';
 import { PRESETS } from './presets';
 import { printInfo, scanWarnings, toQrOptions } from './qr-options';
@@ -235,7 +236,7 @@ async function renderPreview(s: State, data: string) {
   // Instance neuve à chaque rendu : update() fusionne les options et garderait
   // un dégradé, une image ou une couleur de coin retirés entre-temps.
   const blob = await toBlob(
-    makeQr(toQrOptions(s, data, PREVIEW_SIZE, uploadedLogo), () => s),
+    makeQr(toQrOptions(s, data, PREVIEW_SIZE, uploadedLogo, resolveIcon), () => s),
     'png',
   );
   const frame = frameStyle(s);
@@ -282,7 +283,8 @@ function update() {
 
 let frameRequest = 0;
 const scheduleUpdate = (e: Event) => {
-  if (e.target === bulkText) return;
+  const t = e.target as Element;
+  if (t === bulkText || t.id === 'faQuery' || t.getAttribute('name') === 'faSet') return;
   cancelAnimationFrame(frameRequest);
   frameRequest = requestAnimationFrame(update);
 };
@@ -359,7 +361,7 @@ const MIME: Record<FileExtension, string> = {
 
 async function exportBlob(s: State, ext: FileExtension, data = buildPayload(s)): Promise<Blob> {
   const size = s.exportSize;
-  const options = toQrOptions(s, data, size, uploadedLogo);
+  const options = toQrOptions(s, data, size, uploadedLogo, resolveIcon);
   if (ext === 'jpeg' && s.bgTransparent) options.backgroundOptions = { color: '#ffffff' };
   const frame = frameStyle(s);
 
@@ -503,5 +505,61 @@ window.addEventListener('hashchange', () => {
   update();
   toast('Réglages du lien partagé appliqués.');
 });
+
+/* ---------- Bibliothèque Font Awesome ---------- */
+const faIndex = new Map<string, FaIcon>();
+function resolveIcon(id: string) {
+  return builtinIcon(id) ?? faIndex.get(id)?.def ?? null;
+}
+
+const faQuery = $('#faQuery') as HTMLInputElement;
+const faResults = $('#faResults');
+const faStatus = $('#faStatus');
+
+const faRadio = (id: string, label: string, glyph: string) =>
+  `<label class="ico" title="${escapeHtml(label)}"><input type="radio" name="icon" value="${escapeHtml(id)}" aria-label="${escapeHtml(label)}"${id === state.icon ? ' checked' : ''} /><span>${glyph}</span></label>`;
+
+function renderFaResults() {
+  const set = (form.elements.namedItem('faSet') as RadioNodeList).value as FaSet | 'all';
+  const { results, total } = searchIcons([...faIndex.values()], faQuery.value, set);
+  // L'icône choisie reste toujours présente, sinon le groupe radio la perdrait.
+  const current = faIndex.get(state.icon);
+  const shown = current && !results.includes(current) ? [current, ...results] : results;
+  faResults.innerHTML = shown.map((i) => faRadio(i.id, i.name, glyphSvg(i.def))).join('');
+  faStatus.textContent = total
+    ? `${total} icône${total > 1 ? 's' : ''}${total > results.length ? `, ${results.length} affichées : précise la recherche` : ''}.`
+    : 'Aucune icône trouvée. Essaie un mot anglais (Font Awesome est en anglais).';
+}
+
+let faLoading: Promise<void> | null = null;
+function ensureFa() {
+  faLoading ??= loadFontAwesome()
+    .then((icons) => {
+      for (const icon of icons) faIndex.set(icon.id, icon);
+      renderFaResults();
+      if (isFaId(state.icon)) update();
+    })
+    .catch((err: unknown) => {
+      console.error(err);
+      faLoading = null;
+      faStatus.textContent = 'Chargement des icônes impossible. Vérifie ta connexion.';
+    });
+  return faLoading;
+}
+
+let faTimer = 0;
+faQuery.addEventListener('focus', () => void ensureFa(), { once: true });
+faQuery.addEventListener('input', () => {
+  clearTimeout(faTimer);
+  faTimer = window.setTimeout(() => void ensureFa().then(renderFaResults), 120);
+});
+$('#faSets').addEventListener('change', () => void ensureFa().then(renderFaResults));
+
+// Icône Font Awesome mémorisée : on garde sa place dans le groupe radio puis on charge.
+if (isFaId(state.icon)) {
+  faResults.innerHTML = faRadio(state.icon, state.icon, '<svg viewBox="0 0 1 1"></svg>');
+  faStatus.textContent = 'Chargement de la bibliothèque…';
+  void ensureFa();
+}
 
 update();

@@ -1,7 +1,7 @@
 import type { Gradient, Options } from 'qr-code-styling';
 import { contrastRatio, luminance } from './color';
 import { isCustomDot, isCustomSquare } from './corners';
-import { iconSvg, isIconName, svgDataUri } from './icons';
+import { builtinIcon, iconSvg, svgDataUri, type IconDef } from './icons';
 import type { State } from './state';
 
 /** Les tailles (marges) sont saisies pour un QR de référence de 1024 px puis mises à l'échelle. */
@@ -19,9 +19,15 @@ export function gradientOf(s: State): Gradient | undefined {
   };
 }
 
-export function logoImage(s: State, uploaded: string | null): string | undefined {
-  if (s.logo === 'icon' && isIconName(s.icon))
-    return svgDataUri(iconSvg(s.icon, s.iconColor, s.iconBg, s.iconShape));
+export type IconResolver = (id: string) => IconDef | null;
+
+export function logoImage(
+  s: State,
+  uploaded: string | null,
+  resolve: IconResolver = builtinIcon,
+): string | undefined {
+  const icon = s.logo === 'icon' ? resolve(s.icon) : null;
+  if (icon) return svgDataUri(iconSvg(icon, s.iconColor, s.iconBg, s.iconShape));
   if (s.logo === 'upload' && uploaded) return uploaded;
   return undefined;
 }
@@ -32,12 +38,13 @@ export function toQrOptions(
   data: string,
   size: number,
   uploaded: string | null = null,
+  resolve: IconResolver = builtinIcon,
 ): Options {
   const k = size / REF;
   const gradient = gradientOf(s);
   const corner = (color: string) =>
     s.cornersSync ? { color: s.dotsColor, ...(gradient && { gradient }) } : { color };
-  const image = logoImage(s, uploaded);
+  const image = logoImage(s, uploaded, resolve);
 
   return {
     type: 'canvas',
