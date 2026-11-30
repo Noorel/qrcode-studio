@@ -2,13 +2,15 @@ import 'modern-normalize/modern-normalize.css';
 import './style.css';
 
 import QRCodeStyling, { type FileExtension } from 'qr-code-styling';
+import { parseBulk } from './bulk';
 import { contrastRatio } from './color';
 import { drawFrame, FRAME_FONT, frameLayout, frameSvg, type FrameStyle } from './frame';
 import { readForm, writeForm } from './form';
 import { ICON_LABELS, ICONS, iconGlyph, type IconName } from './icons';
-import { buildPayload } from './payload';
+import { buildPayload, contentErrors } from './payload';
 import { PRESETS } from './presets';
-import { scanWarnings, toQrOptions } from './qr-options';
+import { printInfo, scanWarnings, toQrOptions } from './qr-options';
+import { decodeShare, encodeShare } from './share';
 import { DEFAULT_STATE, loadState, saveState, type State } from './state';
 
 const PREVIEW_SIZE = 720;
@@ -135,8 +137,14 @@ $('#presets').innerHTML = PRESETS.map(
 
 /* ---------- État ---------- */
 const form = $('#studio') as HTMLFormElement;
-let state: State = loadState();
+// Un lien partagé (#s=…) l'emporte sur les réglages mémorisés, puis le fragment est retiré.
+const clearHash = () => {
+  history.replaceState(null, '', location.pathname + location.search);
+};
+let state: State = decodeShare(location.hash) ?? loadState();
+if (location.hash) clearHash();
 let uploadedLogo: string | null = null;
+const bulkText = $('#bulkText') as HTMLTextAreaElement;
 writeForm(form, state);
 
 const qr = new QRCodeStyling(toQrOptions(state, buildPayload(state), PREVIEW_SIZE));
@@ -170,6 +178,36 @@ function syncUi(s: State) {
   }
 }
 
+/* ---------- Test de lecture ---------- */
+const SCAN_SIZE = 480;
+const scanCtx = new OffscreenCanvas(SCAN_SIZE, SCAN_SIZE).getContext('2d', {
+  willReadFrequently: true,
+});
+
+async function runScan(bitmap: ImageBitmap, data: string) {
+  const badge = $('#scanBadge');
+  if (!scanCtx || !data.trim()) {
+    badge.dataset.state = 'pending';
+    badge.textContent = 'Test de lecture en attente de contenu';
+    return;
+  }
+  // Fond blanc sous un QR transparent, comme sur du papier.
+  scanCtx.fillStyle = '#ffffff';
+  scanCtx.fillRect(0, 0, SCAN_SIZE, SCAN_SIZE);
+  scanCtx.drawImage(bitmap, 0, 0, SCAN_SIZE, SCAN_SIZE);
+  const img = scanCtx.getImageData(0, 0, SCAN_SIZE, SCAN_SIZE);
+  // Décodeur chargé à la demande : il ne pèse pas sur le premier affichage.
+  const { verifyScan } = await import('./scan');
+  const result = verifyScan(img.data, SCAN_SIZE, SCAN_SIZE, data);
+  badge.dataset.state = result === 'ok' ? 'ok' : 'fail';
+  badge.textContent =
+    result === 'ok'
+      ? 'Lisible : décodé avec succès par notre lecteur'
+      : result === 'mismatch'
+        ? 'Décodé, mais le contenu lu diffère : vérifie le texte'
+        : 'Non décodé par notre lecteur strict : teste-le avec un téléphone';
+}
+
 /* ---------- Aperçu ---------- */
 let renderTicket = 0;
 async function renderPreview(s: State, data: string) {
@@ -180,6 +218,7 @@ async function renderPreview(s: State, data: string) {
   if (frame) await document.fonts.load(`800 40px ${FRAME_FONT}`);
   const bitmap = await createImageBitmap(blob);
   if (ticket !== renderTicket || !previewCtx) return; // un rendu plus récent est passé devant
+  await runScan(bitmap, data);
   if (frame) drawFrame(previewCtx, bitmap, PREVIEW_SIZE, frame);
   else {
     previewCanvas.width = PREVIEW_SIZE;
@@ -200,7 +239,11 @@ function update() {
   const bg = state.bgTransparent ? '#ffffff' : state.bgColor;
   $('#contrastInfo').textContent = `contraste ${contrastRatio(state.dotsColor, bg).toFixed(1)}:1`;
 
-  const warnings = scanWarnings(state, data);
+  const { cm, maxDistanceCm } = printInfo(state.exportSize);
+  $('#printInfo').textContent =
+    `≈ ${cm.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} cm imprimé à 300 dpi · lisible jusqu’à ~${Math.round(maxDistanceCm)} cm`;
+
+  const warnings = [...contentErrors(state), ...scanWarnings(state, data)];
   const list = $('#warnings');
   list.hidden = warnings.length === 0;
   list.replaceChildren(
@@ -214,7 +257,8 @@ function update() {
 }
 
 let frameRequest = 0;
-const scheduleUpdate = () => {
+const scheduleUpdate = (e: Event) => {
+  if (e.target === bulkText) return;
   cancelAnimationFrame(frameRequest);
   frameRequest = requestAnimationFrame(update);
 };
@@ -289,9 +333,9 @@ const MIME: Record<FileExtension, string> = {
   svg: 'image/svg+xml',
 };
 
-async function exportBlob(s: State, ext: FileExtension): Promise<Blob> {
+async function exportBlob(s: State, ext: FileExtension, data = buildPayload(s)): Promise<Blob> {
   const size = s.exportSize;
-  const options = toQrOptions(s, buildPayload(s), size, uploadedLogo);
+  const options = toQrOptions(s, data, size, uploadedLogo);
   if (ext === 'jpeg' && s.bgTransparent) options.backgroundOptions = { color: '#ffffff' };
   const frame = frameStyle(s);
 
@@ -367,6 +411,67 @@ $('.dl').addEventListener('click', (e) => {
       toast('Copie refusée par le navigateur : utilise le bouton PNG.');
     }
   });
+});
+
+/* ---------- Lien de partage ---------- */
+$('#share').addEventListener('click', () => {
+  const url = `${location.origin}${location.pathname}#s=${encodeShare(state)}`;
+  navigator.clipboard.writeText(url).then(
+    () => {
+      toast(
+        uploadedLogo
+          ? 'Lien copié (ton image de logo n’y est pas incluse).'
+          : 'Lien copié : il recrée ce QR à l’identique.',
+      );
+    },
+    () => {
+      toast('Copie refusée par le navigateur.');
+    },
+  );
+});
+
+/* ---------- Génération en lot ---------- */
+const bulkGo = $('#bulkGo') as HTMLButtonElement;
+const syncBulk = () => {
+  const n = parseBulk(bulkText.value).length;
+  bulkGo.disabled = n === 0;
+  bulkGo.textContent = n ? `Télécharger le ZIP (${n})` : 'Télécharger le ZIP';
+};
+bulkText.addEventListener('input', syncBulk);
+($('#bulkFile') as HTMLInputElement).addEventListener('change', (e) => {
+  const file = (e.target as HTMLInputElement).files?.[0];
+  if (!file) return;
+  void file.text().then((text) => {
+    bulkText.value = text;
+    syncBulk();
+  });
+});
+bulkGo.addEventListener('click', () => {
+  const entries = parseBulk(bulkText.value);
+  const ext = state.bulkFormat;
+  void withBusy(bulkGo, async () => {
+    const files: Record<string, Uint8Array> = {};
+    for (const [i, entry] of entries.entries()) {
+      bulkGo.textContent = `Génération ${i + 1}/${entries.length}…`;
+      const blob = await exportBlob(state, ext, entry.data);
+      files[`${entry.name}.${ext}`] = new Uint8Array(await blob.arrayBuffer());
+    }
+    // Les PNG sont déjà compressés : niveau 0 = ZIP instantané.
+    const { zipSync } = await import('fflate');
+    const zip = zipSync(files, { level: ext === 'png' ? 0 : 6 });
+    download(new Blob([zip], { type: 'application/zip' }), 'qrcodes.zip');
+    toast(`${entries.length} QR codes téléchargés dans qrcodes.zip.`);
+  }).finally(syncBulk);
+});
+
+// Lien partagé ouvert alors que la page est déjà chargée (seul le fragment change).
+window.addEventListener('hashchange', () => {
+  const shared = decodeShare(location.hash);
+  if (!shared) return;
+  clearHash();
+  writeForm(form, shared);
+  update();
+  toast('Réglages du lien partagé appliqués.');
 });
 
 update();

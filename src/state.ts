@@ -5,7 +5,18 @@ import type {
   ErrorCorrectionLevel,
 } from 'qr-code-styling';
 
-export type ContentKind = 'url' | 'text' | 'wifi' | 'email' | 'tel' | 'sms' | 'vcard' | 'geo';
+export type ContentKind =
+  | 'url'
+  | 'text'
+  | 'wifi'
+  | 'email'
+  | 'tel'
+  | 'sms'
+  | 'whatsapp'
+  | 'vcard'
+  | 'event'
+  | 'epc'
+  | 'geo';
 export type Fill = 'solid' | 'linear' | 'radial';
 export type LogoMode = 'none' | 'icon' | 'upload';
 export type IconShape = 'circle' | 'squircle' | 'none';
@@ -35,6 +46,18 @@ export interface State {
   vcUrl: string;
   geoLat: string;
   geoLng: string;
+  waNumber: string;
+  waMessage: string;
+  evTitle: string;
+  evLocation: string;
+  evStart: string;
+  evEnd: string;
+  evDesc: string;
+  epcName: string;
+  epcIban: string;
+  epcBic: string;
+  epcAmount: string;
+  epcRef: string;
 
   shape: 'square' | 'circle';
   dots: DotType;
@@ -69,7 +92,23 @@ export interface State {
   frameTextColor: string;
 
   exportSize: number;
+  bulkFormat: 'png' | 'svg';
 }
+
+/** Champs de contenu propres à chaque type (les autres ne sont jamais partagés). */
+export const CONTENT_FIELDS: Record<ContentKind, readonly (keyof State)[]> = {
+  url: ['url'],
+  text: ['text'],
+  wifi: ['wifiSsid', 'wifiPass', 'wifiEnc', 'wifiHidden'],
+  email: ['mailTo', 'mailSubject', 'mailBody'],
+  tel: ['tel'],
+  sms: ['smsNumber', 'smsMessage'],
+  whatsapp: ['waNumber', 'waMessage'],
+  vcard: ['vcFirst', 'vcLast', 'vcOrg', 'vcTitle', 'vcTel', 'vcEmail', 'vcUrl'],
+  event: ['evTitle', 'evLocation', 'evStart', 'evEnd', 'evDesc'],
+  epc: ['epcName', 'epcIban', 'epcBic', 'epcAmount', 'epcRef'],
+  geo: ['geoLat', 'geoLng'],
+};
 
 export const DEFAULT_STATE: Readonly<State> = Object.freeze({
   kind: 'url',
@@ -94,6 +133,18 @@ export const DEFAULT_STATE: Readonly<State> = Object.freeze({
   vcUrl: 'https://exemple.fr',
   geoLat: '48.8584',
   geoLng: '2.2945',
+  waNumber: '+33 6 12 34 56 78',
+  waMessage: 'Bonjour, je vous contacte depuis votre QR code.',
+  evTitle: 'Soirée de lancement',
+  evLocation: '12 rue de la Paix, Paris',
+  evStart: '2026-12-12T19:00',
+  evEnd: '2026-12-12T23:00',
+  evDesc: '',
+  epcName: 'Association Exemple',
+  epcIban: 'FR76 3000 6000 0112 3456 7890 189',
+  epcBic: '',
+  epcAmount: '25',
+  epcRef: 'Cotisation 2027',
 
   shape: 'square',
   dots: 'rounded',
@@ -128,6 +179,7 @@ export const DEFAULT_STATE: Readonly<State> = Object.freeze({
   frameTextColor: '#ffffff',
 
   exportSize: 1024,
+  bulkFormat: 'png',
 });
 
 const STORAGE_KEY = 'qrcode-studio:v1';

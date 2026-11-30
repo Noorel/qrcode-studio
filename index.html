@@ -57,6 +57,15 @@
               <label class="chip"
                 ><input type="radio" name="kind" value="geo" /><span>Lieu</span></label
               >
+              <label class="chip"
+                ><input type="radio" name="kind" value="whatsapp" /><span>WhatsApp</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="kind" value="event" /><span>Événement</span></label
+              >
+              <label class="chip"
+                ><input type="radio" name="kind" value="epc" /><span>Virement SEPA</span></label
+              >
             </fieldset>
 
             <label class="f" data-when="kind:url"
@@ -128,6 +137,52 @@
               <label class="f"
                 ><span>Longitude</span><input id="geoLng" name="geoLng" inputmode="decimal"
               /></label>
+            </div>
+            <div class="row" data-when="kind:whatsapp">
+              <label class="f"
+                ><span>Numéro (avec indicatif)</span
+                ><input id="waNumber" name="waNumber" type="tel"
+              /></label>
+              <label class="f"
+                ><span>Message prérempli</span><input id="waMessage" name="waMessage"
+              /></label>
+            </div>
+            <div class="row" data-when="kind:event">
+              <label class="f full"><span>Titre</span><input id="evTitle" name="evTitle" /></label>
+              <label class="f"
+                ><span>Début</span><input id="evStart" name="evStart" type="datetime-local"
+              /></label>
+              <label class="f"
+                ><span>Fin</span><input id="evEnd" name="evEnd" type="datetime-local"
+              /></label>
+              <label class="f full"
+                ><span>Lieu</span><input id="evLocation" name="evLocation"
+              /></label>
+              <label class="f full"
+                ><span>Description</span><textarea id="evDesc" name="evDesc" rows="2"></textarea>
+              </label>
+            </div>
+            <div class="row" data-when="kind:epc">
+              <label class="f"
+                ><span>Bénéficiaire</span><input id="epcName" name="epcName" maxlength="70"
+              /></label>
+              <label class="f"
+                ><span>IBAN</span><input id="epcIban" name="epcIban" spellcheck="false"
+              /></label>
+              <label class="f"
+                ><span>BIC (facultatif)</span><input id="epcBic" name="epcBic" spellcheck="false"
+              /></label>
+              <label class="f"
+                ><span>Montant en € (facultatif)</span
+                ><input id="epcAmount" name="epcAmount" inputmode="decimal"
+              /></label>
+              <label class="f full"
+                ><span>Motif</span><input id="epcRef" name="epcRef" maxlength="140"
+              /></label>
+              <p class="hint full">
+                Format européen EPC (« Girocode ») : l’app bancaire préremplit le virement, le
+                payeur valide.
+              </p>
             </div>
           </section>
 
@@ -367,12 +422,53 @@
               Sans logo, M donne une trame plus aérée.
             </p>
           </section>
+
+          <section class="card">
+            <h2>Génération en lot <small>un QR par ligne, même style</small></h2>
+            <label class="f"
+              ><span>Contenus</span
+              ><textarea
+                id="bulkText"
+                rows="5"
+                spellcheck="false"
+                placeholder="https://exemple.fr/table-1
+Table 2 ; https://exemple.fr/table-2
+Table 3 ; https://exemple.fr/table-3"
+              ></textarea>
+            </label>
+            <p class="hint">
+              Une ligne par QR, éventuellement préfixée d’un nom de fichier suivi de « ; ». Jusqu’à
+              500 codes, avec le logo et le cadre actuels.
+            </p>
+            <div class="row">
+              <label class="btn ghost file-btn"
+                >Importer un .csv / .txt<input
+                  id="bulkFile"
+                  type="file"
+                  accept=".csv,.txt,text/plain,text/csv"
+                  class="sr-only"
+              /></label>
+              <fieldset class="chips">
+                <legend class="sr-only">Format du lot</legend>
+                <label class="chip"
+                  ><input type="radio" name="bulkFormat" value="png" /><span>PNG</span></label
+                >
+                <label class="chip"
+                  ><input type="radio" name="bulkFormat" value="svg" /><span>SVG</span></label
+                >
+              </fieldset>
+              <button type="button" class="btn main" id="bulkGo" disabled>
+                Télécharger le ZIP
+              </button>
+            </div>
+          </section>
         </div>
 
         <aside class="preview" aria-label="Aperçu et export">
           <div class="stage">
             <canvas id="preview" role="img" aria-label="Aperçu du QR code"></canvas>
           </div>
+          <p class="scan" id="scanBadge" data-state="pending">Test de lecture…</p>
           <div class="meta"><span id="payloadInfo"></span><span id="contrastInfo"></span></div>
           <ul class="warn" id="warnings" hidden></ul>
           <label class="f"
@@ -386,6 +482,7 @@
                 max="4096"
                 step="128" /><output data-unit=" px"></output></span
           ></label>
+          <p class="meta" id="printInfo"></p>
           <div class="dl">
             <button type="button" class="btn main" data-fmt="png">PNG</button>
             <button type="button" class="btn" data-fmt="svg">SVG</button>
@@ -394,6 +491,7 @@
           </div>
           <div class="actions">
             <button type="button" class="btn ghost" id="copy">Copier l’image</button>
+            <button type="button" class="btn ghost" id="share">Copier le lien</button>
             <button type="button" class="btn ghost" id="reset">Réinitialiser</button>
           </div>
           <p class="toast" id="toast" role="status" aria-live="polite"></p>

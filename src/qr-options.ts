@@ -81,3 +81,9 @@ export function scanWarnings(s: State, data: string): string[] {
     warnings.push('Marge très fine : laisse un peu d’espace clair autour du QR.');
   return warnings;
 }
+
+/** Taille imprimée à une résolution donnée et distance de lecture conseillée (règle ≈ 10×). */
+export function printInfo(px: number, dpi = 300) {
+  const cm = (px / dpi) * 2.54;
+  return { cm, maxDistanceCm: cm * 10 };
+}

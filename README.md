@@ -2,12 +2,16 @@
 
 Générateur de QR codes stylés, 100 % côté navigateur (aucune donnée envoyée).
 
-- **Contenus** : lien, texte, Wi‑Fi, contact (vCard 3.0), e‑mail, téléphone, SMS, lieu (geo).
+- **Contenus** : lien, texte, Wi‑Fi, contact (vCard 3.0), e‑mail, téléphone, SMS, WhatsApp, événement (iCalendar), virement SEPA (EPC « Girocode », IBAN vérifié), lieu (geo).
 - **Style** : 6 formes de modules, silhouette carrée ou ronde, dégradés linéaires/radiaux, 6 cadres et 5 yeux de coin, 8 styles prêts.
 - **Logo** : 22 icônes avec pastille personnalisable, ou ton image (fichier, glisser-déposer, coller).
 - **Cadre** : étiquette « Scannez-moi » en haut ou en bas, incluse dans l’export.
 - **Export** : PNG, SVG vectoriel, JPG, WebP jusqu’à 4096 px, copie dans le presse-papiers.
-- **Garde-fous** : contraste WCAG, QR inversé, logo trop grand pour le niveau de correction.
+- **Test de lecture réel** : chaque aperçu est relu par un décodeur (jsQR) et comparé au contenu attendu.
+- **Génération en lot** : une ligne = un QR, même style, ZIP de PNG ou SVG (jusqu’à 500).
+- **Lien de partage** : recrée le QR à l’identique, sans les champs des autres types de contenu.
+- **Impression** : taille en cm à 300 dpi et distance de lecture conseillée.
+- **Garde-fous** : contraste WCAG, QR inversé, logo trop grand pour le niveau de correction, IBAN et dates invalides.
 - Réglages mémorisés localement, thème clair/sombre automatique.
 
 ## Développement
@@ -39,6 +43,9 @@ src/
   frame.ts       cadre avec étiquette (canvas et SVG)
   icons.ts       pictogrammes et pastille
   presets.ts     styles prêts
+  scan.ts        relecture du QR rendu (jsQR, chargé à la demande)
+  bulk.ts        analyse des lignes de la génération en lot
+  share.ts       lien de partage (#s=…)
   form.ts        liaison formulaire ↔ état
   main.ts        câblage DOM, aperçu, export
 ```
