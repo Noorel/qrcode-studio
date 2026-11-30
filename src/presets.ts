@@ -307,7 +307,7 @@ export const PRESETS: readonly Preset[] = [
     mood: 'Nuit',
     style: {
       shape: 'square',
-      dots: 'dots',
+      dots: 'rounded',
       dotsFill: 'radial',
       dotsColor: '#ff4fb8',
       dotsColor2: '#38bdf8',

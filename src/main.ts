@@ -562,4 +562,26 @@ if (isFaId(state.icon)) {
   void ensureFa();
 }
 
+/* ---------- Installation (PWA) ---------- */
+// Chrome, Edge et Android proposent l'installation ; Safari passe par « Ajouter au Dock / à l'écran d'accueil ».
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+}
+let installPrompt: InstallPromptEvent | null = null;
+const installBtn = $('#install') as HTMLButtonElement;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e as InstallPromptEvent;
+  installBtn.hidden = false;
+});
+installBtn.addEventListener('click', () => {
+  void installPrompt?.prompt();
+  installPrompt = null;
+  installBtn.hidden = true;
+});
+window.addEventListener('appinstalled', () => {
+  installBtn.hidden = true;
+  toast('QRCode Studio est installé : lance-le comme une app, même hors ligne.');
+});
+
 update();
