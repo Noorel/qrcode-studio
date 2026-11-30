@@ -1,5 +1,6 @@
 import type { Gradient, Options } from 'qr-code-styling';
 import { contrastRatio, luminance } from './color';
+import { isCustomDot, isCustomSquare } from './corners';
 import { iconSvg, isIconName, svgDataUri } from './icons';
 import type { State } from './state';
 
@@ -46,11 +47,19 @@ export function toQrOptions(
     margin: Math.round(s.margin * k),
     // Une chaîne vide ferait planter l'encodeur : on encode un espace en attendant la saisie.
     data: data || ' ',
-    ...(image && { image }),
+    // Toujours transmis : update() fusionne les options, une ancienne image resterait sinon.
+    image: image ?? '',
     qrOptions: { errorCorrectionLevel: s.ec },
     dotsOptions: { type: s.dots, color: s.dotsColor, ...(gradient && { gradient }) },
-    cornersSquareOptions: { type: s.cornerSquare, ...corner(s.cornerSquareColor) },
-    cornersDotOptions: { type: s.cornerDot, ...corner(s.cornerDotColor) },
+    // Les coins maison sont dessinés par applyCustomCorners sur une base carrée.
+    cornersSquareOptions: {
+      type: isCustomSquare(s.cornerSquare) ? 'square' : s.cornerSquare,
+      ...corner(s.cornerSquareColor),
+    },
+    cornersDotOptions: {
+      type: isCustomDot(s.cornerDot) ? 'square' : s.cornerDot,
+      ...corner(s.cornerDotColor),
+    },
     backgroundOptions: { color: s.bgTransparent ? 'transparent' : s.bgColor },
     imageOptions: {
       hideBackgroundDots: s.logoHide,

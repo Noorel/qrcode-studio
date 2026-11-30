@@ -79,7 +79,7 @@ describe('toQrOptions', () => {
     expect(o.width).toBe(512);
     expect(o.margin).toBe(8);
     expect(o.dotsOptions?.gradient).toBeUndefined();
-    expect(o.image).toBeUndefined();
+    expect(o.image).toBe('');
   });
 
   it('applies the dot gradient to corners when synced', () => {

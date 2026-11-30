@@ -318,28 +318,47 @@ input:focus-visible + span,
 
 .presets {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 10px;
 }
 .preset {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px;
+  gap: 2px;
+  padding: 8px 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--bg);
   color: var(--fg);
   font: 600 0.86rem var(--f-body);
   text-align: left;
   cursor: pointer;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
 }
-.preset i {
+.preset:hover {
+  transform: translateY(-2px);
+}
+.preset .pv {
   display: block;
-  height: 34px;
-  border-radius: 7px;
+  aspect-ratio: 1;
+  margin-bottom: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--pv-bg);
 }
-
+.preset .pv svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.preset small {
+  font: 500 0.66rem var(--f-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
 .drop {
   display: block;
   padding: 18px;

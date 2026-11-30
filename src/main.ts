@@ -1,9 +1,10 @@
 import 'modern-normalize/modern-normalize.css';
 import './style.css';
 
-import QRCodeStyling, { type FileExtension } from 'qr-code-styling';
+import QRCodeStyling, { type FileExtension, type Options } from 'qr-code-styling';
 import { parseBulk } from './bulk';
 import { contrastRatio } from './color';
+import { applyCustomCorners, dotPath, squarePath } from './corners';
 import { drawFrame, FRAME_FONT, frameLayout, frameSvg, type FrameStyle } from './frame';
 import { readForm, writeForm } from './form';
 import { ICON_LABELS, ICONS, iconGlyph, type IconName } from './icons';
@@ -59,6 +60,7 @@ const DOT_SHAPES: Record<State['dots'], [string, string]> = {
   ],
 };
 const SQUARE_HOLE = 'M5 5v10h10V5z';
+const custom = (d: string) => g(`<path fill-rule="evenodd" d="${d}"/>`);
 const CORNER_SQUARES: Partial<Record<State['cornerSquare'], [string, string]>> = {
   square: ['Carré', ring('M2 2h16v16H2z', SQUARE_HOLE)],
   'extra-rounded': [
@@ -72,14 +74,8 @@ const CORNER_SQUARES: Partial<Record<State['cornerSquare'], [string, string]>> =
     'Rond',
     ring('M10 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16z', 'M10 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10z'),
   ],
-  classy: [
-    'Feuille',
-    ring('M2 2h11a5 5 0 0 1 5 5v11H7a5 5 0 0 1-5-5z', 'M5 5v8a2 2 0 0 0 2 2h8V7a2 2 0 0 0-2-2z'),
-  ],
-  rounded: [
-    'Doux',
-    ring('M5 2h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3z', SQUARE_HOLE),
-  ],
+  leaf: ['Feuille', custom(squarePath('leaf', 1.5, 1.5, 17))],
+  bevel: ['Art déco', custom(squarePath('bevel', 1.5, 1.5, 17))],
   dots: [
     'Pointillé',
     g(
@@ -97,8 +93,9 @@ const CORNER_DOTS: Partial<Record<State['cornerDot'], [string, string]>> = {
   square: ['Carré', g('<rect x="5" y="5" width="10" height="10"/>')],
   dot: ['Rond', g('<circle cx="10" cy="10" r="5.5"/>')],
   rounded: ['Arrondi', g('<rect x="5" y="5" width="10" height="10" rx="3"/>')],
-  classy: ['Feuille', g('<path d="M5 5h6a4 4 0 0 1 4 4v6H9a4 4 0 0 1-4-4z"/>')],
-  'extra-rounded': ['Goutte', g('<path d="M10 5h5v5a5 5 0 1 1-5-5z"/>')],
+  leaf: ['Feuille', custom(dotPath('leaf', 4, 4, 12))],
+  bevel: ['Art déco', custom(dotPath('bevel', 4, 4, 12))],
+  diamond: ['Losange', custom(dotPath('diamond', 5, 5, 10))],
 };
 
 function renderChips(
@@ -132,7 +129,8 @@ $('#icons').insertAdjacentHTML(
 );
 $('#presets').innerHTML = PRESETS.map(
   (p, i) =>
-    `<button type="button" class="preset" data-preset="${i}"><i style="background:${escapeHtml(p.swatch)}"></i>${escapeHtml(p.name)}</button>`,
+    `<button type="button" class="preset" data-preset="${i}" style="--pv-bg:${p.style.bgColor}">` +
+    `<i class="pv" aria-hidden="true"></i><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.mood)}</small></button>`,
 ).join('');
 
 /* ---------- État ---------- */
@@ -147,7 +145,29 @@ let uploadedLogo: string | null = null;
 const bulkText = $('#bulkText') as HTMLTextAreaElement;
 writeForm(form, state);
 
-const qr = new QRCodeStyling(toQrOptions(state, buildPayload(state), PREVIEW_SIZE));
+/** Instance qr-code-styling avec nos coins maison (le style est lu à chaque rendu). */
+function makeQr(options: Options, style: () => Pick<State, 'cornerSquare' | 'cornerDot'>) {
+  const instance = new QRCodeStyling(options);
+  instance.applyExtension((svg) => {
+    const { cornerSquare, cornerDot } = style();
+    applyCustomCorners(svg, cornerSquare, cornerDot);
+  });
+  return instance;
+}
+
+/* Vignettes des styles prêts : de vrais mini-QR en SVG. */
+for (const [i, preset] of PRESETS.entries()) {
+  const style = {
+    ...DEFAULT_STATE,
+    ...preset.style,
+    logo: 'none' as const,
+    ec: 'M' as const,
+    margin: 0,
+  };
+  const thumb = makeQr({ ...toQrOptions(style, 'QRCode Studio', 160), type: 'svg' }, () => style);
+  const slot = document.querySelector(`[data-preset="${i}"] .pv`);
+  if (slot) thumb.append(slot as HTMLElement);
+}
 const previewCanvas = $('#preview') as HTMLCanvasElement;
 const previewCtx = previewCanvas.getContext('2d');
 
@@ -212,8 +232,12 @@ async function runScan(bitmap: ImageBitmap, data: string) {
 let renderTicket = 0;
 async function renderPreview(s: State, data: string) {
   const ticket = ++renderTicket;
-  qr.update(toQrOptions(s, data, PREVIEW_SIZE, uploadedLogo));
-  const blob = await toBlob(qr, 'png');
+  // Instance neuve à chaque rendu : update() fusionne les options et garderait
+  // un dégradé, une image ou une couleur de coin retirés entre-temps.
+  const blob = await toBlob(
+    makeQr(toQrOptions(s, data, PREVIEW_SIZE, uploadedLogo), () => s),
+    'png',
+  );
   const frame = frameStyle(s);
   if (frame) await document.fonts.load(`800 40px ${FRAME_FONT}`);
   const bitmap = await createImageBitmap(blob);
@@ -340,12 +364,18 @@ async function exportBlob(s: State, ext: FileExtension, data = buildPayload(s)):
   const frame = frameStyle(s);
 
   if (ext === 'svg') {
-    const blob = await toBlob(new QRCodeStyling({ ...options, type: 'svg' }), 'svg');
+    const blob = await toBlob(
+      makeQr({ ...options, type: 'svg' }, () => s),
+      'svg',
+    );
     if (!frame) return blob;
     return new Blob([frameSvg(await blob.text(), size, frame)], { type: MIME.svg });
   }
 
-  const blob = await toBlob(new QRCodeStyling(options), ext);
+  const blob = await toBlob(
+    makeQr(options, () => s),
+    ext,
+  );
   if (!frame) return blob;
   await document.fonts.load(`800 40px ${FRAME_FONT}`);
   const { width, height } = frameLayout(size, frame.position);

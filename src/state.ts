@@ -4,6 +4,7 @@ import type {
   DotType,
   ErrorCorrectionLevel,
 } from 'qr-code-styling';
+import type { CustomDot, CustomSquare } from './corners';
 
 export type ContentKind =
   | 'url'
@@ -65,9 +66,9 @@ export interface State {
   dotsColor: string;
   dotsColor2: string;
   gradRotation: number;
-  cornerSquare: CornerSquareType;
+  cornerSquare: CornerSquareType | CustomSquare;
   cornerSquareColor: string;
-  cornerDot: CornerDotType;
+  cornerDot: CornerDotType | CustomDot;
   cornerDotColor: string;
   cornersSync: boolean;
 
