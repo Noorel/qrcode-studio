@@ -128,6 +128,8 @@ it('computes print size at 300 dpi', () => {
 
 describe('verifyScan', () => {
   const render = (text: string, invert = false) => {
+    const utf8 = qrcode.stringToBytesFuncs['UTF-8'];
+    if (utf8) qrcode.stringToBytes = utf8;
     const qr = qrcode(0, 'M');
     qr.addData(text);
     qr.make();
@@ -151,6 +153,9 @@ describe('verifyScan', () => {
     const { px, size } = render('https://github.com');
     expect(verifyScan(px, size, size, 'https://github.com')).toBe('ok');
     expect(verifyScan(px, size, size, 'autre')).toBe('mismatch');
+    const accents = 'WIFI:S:Café Lumière;;';
+    const a = render(accents);
+    expect(verifyScan(a.px, a.size, a.size, accents)).toBe('ok');
     const inv = render('hello', true);
     expect(verifyScan(inv.px, inv.size, inv.size, 'hello')).toBe('ok');
   });

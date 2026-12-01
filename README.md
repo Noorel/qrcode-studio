@@ -80,6 +80,55 @@ QRCode Studio est une **PWA** : une fois installée, elle s'ouvre dans sa propre
 
 Les mises à jour se font toutes seules au lancement suivant.
 
+## Serveur MCP : générer des QR depuis Claude
+
+Le dossier `mcp/` contient un petit serveur [MCP](https://modelcontextprotocol.io) qui réutilise le moteur de l'app. Demande simplement à Claude « fais-moi un QR Wi‑Fi style Art déco avec le texte WI‑FI GRATUIT » : il génère le PNG/SVG, le relit pour vérifier qu'il se scanne et te renvoie l'aperçu.
+
+![QR Wi‑Fi généré par le serveur MCP](docs/screenshots/mcp-wifi.png)
+
+**Outils**
+
+| Outil              | Rôle                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| `generate_qr_code` | Contenu typé (lien, Wi‑Fi, vCard, SEPA…), style prêt, couleurs, coins, logo, cadre, PNG/SVG |
+| `search_icons`     | Cherche une icône Font Awesome (français ou anglais) pour le logo                           |
+
+Les fichiers sont enregistrés dans `~/Downloads/qrcodes/` (ou le dossier demandé).
+
+**Installation**
+
+```bash
+git clone https://github.com/Noorel/qrcode-studio.git
+cd qrcode-studio
+npm install
+npm run build:mcp
+```
+
+Puis, dans Claude Code :
+
+```bash
+claude mcp add qrcode-studio -- node "$PWD/mcp/dist/server.js"
+```
+
+Pour Claude Desktop, ajoute dans `claude_desktop_config.json` :
+
+```json
+{
+  "mcpServers": {
+    "qrcode-studio": {
+      "command": "node",
+      "args": ["/chemin/vers/qrcode-studio/mcp/dist/server.js"]
+    }
+  }
+}
+```
+
+Exemples de demandes :
+
+- « QR vers https://monsite.fr, style Papyrus, icône instagram, cadre SUIVEZ-NOUS »
+- « QR de virement SEPA de 25 € pour l'association, IBAN FR76…, motif Cotisation 2027 »
+- « Une carte de visite vCard pour Camille Martin, style Botanique, en SVG »
+
 ## Développement
 
 Prérequis : Node 22+ (voir `.nvmrc`).
@@ -89,6 +138,7 @@ npm install
 npm run dev          # serveur de développement
 npm run check        # prettier + eslint + tsc + vitest
 npm run build        # build statique dans dist/ (avec service worker)
+npm run build:mcp    # build du serveur MCP dans mcp/dist/
 npm run preview      # sert le build en local
 ```
 
@@ -101,7 +151,7 @@ npm run icons        # régénère les icônes de l'app depuis public/favicon.sv
 npm run screenshots  # régénère les captures du README (après npm run build, utilise Chrome installé)
 ```
 
-**Stack** : Vite, TypeScript strict, [qr-code-styling](https://github.com/kozakdenys/qr-code-styling), [jsQR](https://github.com/cozmo/jsQR), [fflate](https://github.com/101arrowz/fflate), [Font Awesome Free](https://fontawesome.com), [vite-plugin-pwa](https://vite-pwa-org.netlify.app), modern-normalize.
+**Stack** : Vite, TypeScript strict, [qr-code-styling](https://github.com/kozakdenys/qr-code-styling), [jsQR](https://github.com/cozmo/jsQR), [fflate](https://github.com/101arrowz/fflate), [Font Awesome Free](https://fontawesome.com), [vite-plugin-pwa](https://vite-pwa-org.netlify.app), modern-normalize ; serveur MCP avec le SDK officiel, jsdom et sharp.
 **Qualité** : ESLint (`strictTypeChecked`), Prettier, EditorConfig, Vitest (logique pure, liaison formulaire et coins sous jsdom, décodage réel).
 
 ## Déploiement GitHub Pages
@@ -129,6 +179,9 @@ src/
   share.ts       lien de partage (#s=…)
   form.ts        liaison formulaire ↔ état
   main.ts        câblage DOM, aperçu, export, PWA
+mcp/
+  render.ts      rendu Node (SVG via jsdom, PNG via sharp, relecture jsQR)
+  server.ts      serveur MCP stdio : generate_qr_code, search_icons
 scripts/
   screenshots.mjs  captures du README (Playwright + Chrome installé)
 ```

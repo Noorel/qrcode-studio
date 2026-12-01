@@ -32,6 +32,13 @@ export function logoImage(
   return undefined;
 }
 
+/**
+ * qr-code-styling écrit un octet par caractère (Latin-1) : « é » deviendrait illisible sur
+ * les téléphones, qui attendent de l'UTF-8. On lui passe donc les octets UTF-8 sous forme
+ * de chaîne « binaire » (un caractère par octet).
+ */
+export const toUtf8Binary = (s: string) => String.fromCharCode(...new TextEncoder().encode(s));
+
 /** Traduit l'état de l'interface en options qr-code-styling. Fonction pure. */
 export function toQrOptions(
   s: State,
@@ -53,7 +60,7 @@ export function toQrOptions(
     height: size,
     margin: Math.round(s.margin * k),
     // Une chaîne vide ferait planter l'encodeur : on encode un espace en attendant la saisie.
-    data: data || ' ',
+    data: toUtf8Binary(data || ' '),
     // Toujours transmis : update() fusionne les options, une ancienne image resterait sinon.
     image: image ?? '',
     qrOptions: { errorCorrectionLevel: s.ec },

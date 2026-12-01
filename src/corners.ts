@@ -73,7 +73,7 @@ export function applyCustomCorners(svg: SVGElement, square: string, dot: string)
       const y = Number(rect.getAttribute('y'));
       const size = Number(rect.getAttribute('width'));
       if (![x, y, size].every(Number.isFinite)) continue;
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const path = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'path');
       path.setAttribute('d', build(x, y, size));
       path.setAttribute('clip-rule', 'evenodd');
       const angle = ROTATION[`${corner?.[1] ?? 0}-${corner?.[2] ?? 0}`] ?? 0;

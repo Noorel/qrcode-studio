@@ -14,5 +14,7 @@ export function verifyScan(
 ): ScanResult {
   const code = jsQR(pixels, width, height, { inversionAttempts: 'attemptBoth' });
   if (!code) return 'unreadable';
-  return code.data === expected ? 'ok' : 'mismatch';
+  // jsQR lit les octets en Latin-1 : on les redécode en UTF-8, l'encodage écrit par qr-code-styling.
+  const utf8 = new TextDecoder().decode(Uint8Array.from(code.binaryData));
+  return code.data === expected || utf8 === expected ? 'ok' : 'mismatch';
 }

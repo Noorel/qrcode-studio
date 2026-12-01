@@ -3,7 +3,7 @@ import { contrastRatio, isHex, luminance } from './color';
 import { escapeXml, frameLayout, frameSvg } from './frame';
 import { builtinIcon, ICONS, ICON_LABELS, iconSvg, isIconName, svgDataUri } from './icons';
 import { PRESETS } from './presets';
-import { extensionOf, scanWarnings, toQrOptions } from './qr-options';
+import { extensionOf, scanWarnings, toQrOptions, toUtf8Binary } from './qr-options';
 import { DEFAULT_STATE, loadState, sanitize, saveState, type State } from './state';
 
 const with_ = (patch: Partial<State>): State => ({ ...DEFAULT_STATE, ...patch });
@@ -167,4 +167,10 @@ it('picks the export format from the chosen file name', () => {
   expect(extensionOf('x.webp')).toBe('webp');
   expect(extensionOf('sans-extension')).toBe('png');
   expect(extensionOf('x.gif')).toBe('png');
+});
+
+it('hands UTF-8 bytes to the encoder so accents survive', () => {
+  expect(toUtf8Binary('Café')).toBe('Caf\u00c3\u00a9');
+  expect(toUtf8Binary('https://a.b')).toBe('https://a.b');
+  expect(toQrOptions(DEFAULT_STATE, 'é', 100).data).toBe('\u00c3\u00a9');
 });
